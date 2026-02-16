@@ -1,0 +1,17 @@
+{
+  "name": "event-chart-exercise",
+  "version": "1.0.0",
+  "private": true,
+  "packageManager": "yarn@4.3.1",
+  "workspaces": [
+    "packages/front",
+    "packages/back",
+    "packages/types"
+  ],
+  "scripts": {
+    "dev:front": "yarn workspace @exercise/front dev",
+    "dev:back": "yarn workspace @exercise/back dev",
+    "build": "yarn workspaces foreach -Apt run build",
+    "types": "yarn workspaces foreach -Apt run types"
+  }
+}

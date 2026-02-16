@@ -1,0 +1,16 @@
+version: "3.9"
+
+volumes:
+  postgres_data:
+
+services:
+  postgres:
+    image: "postgres:16-alpine"
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: exercise
+      POSTGRES_DB: exercise
+      POSTGRES_PASSWORD: exercise

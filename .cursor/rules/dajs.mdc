@@ -1,0 +1,6 @@
+---
+description: When you need to import Dayjs in a typescript file
+globs: 
+alwaysApply: false
+---
+Never import dayjs or Dayjs directly, always use: "@costory/shared/dayjs" 
