@@ -68,8 +68,8 @@ Backend: http://localhost:8000
 ## Backend details
 
 - Docker Compose starts a local Postgres instance
-- Prisma schema is intentionally minimal: a single `Org` table
-- Chart events are stored inside `Org.events` as JSON
+- Prisma schema has two models: `Org` and `Event` (one-to-many relation)
+- The `GET /api/chart` endpoint is fully implemented as a reference
 
 The backend exposes:
 

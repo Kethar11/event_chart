@@ -6,7 +6,7 @@ import type { ChartApiResponse } from "@exercise/types"
 import { z } from "zod"
 
 import { chartPoints } from "./exercise/chartData"
-import { getOrgOrThrow, parseOrgEvents } from "./exercise/orgEvents"
+import { getOrgOrThrow, prisma } from "./exercise/orgEvents"
 
 const app = express()
 const port = Number(process.env.PORT ?? 8000)
@@ -43,12 +43,20 @@ app.get("/api/chart", async (req, res, next) => {
         : "org_demo"
 
     const org = await getOrgOrThrow(orgId)
-    const events = parseOrgEvents(org.events)
+    const events = await prisma.event.findMany({
+      where: { orgId: org.id },
+      orderBy: { date: "asc" },
+    })
 
     const payload: ChartApiResponse = {
       org: { id: org.id, name: org.name },
       points: chartPoints,
-      events,
+      events: events.map((e) => ({
+        id: e.id,
+        title: e.title,
+        date: e.date,
+        notes: e.notes ?? undefined,
+      })),
     }
 
     res.status(200).json(payload)
@@ -68,7 +76,7 @@ app.post("/api/events", async (req, res) => {
 
   return res.status(501).json({
     message:
-      "TODO exercise: implement event creation in Org.events JSON and return the created event.",
+      "TODO exercise: implement event creation using the Event model and return the created event.",
   })
 })
 
@@ -88,7 +96,7 @@ app.patch("/api/events/:eventId", async (req, res) => {
 
   return res.status(501).json({
     message:
-      "TODO exercise: implement event edition in Org.events JSON and return the updated event.",
+      "TODO exercise: implement event update using the Event model and return the updated event.",
   })
 })
 

@@ -54,11 +54,3 @@ dist
 .sentryclirc
 .sentry-build-plugin
 .env.sentry-build-plugin
-
-# GCP
-gcp-creds.json
-packages/back/creds.json
-.cursorrules
-.claude/
-/packages/front/public/style-guide.html
-/packages/front/public/virtual-colors-usage-report.md

@@ -10,7 +10,18 @@ datasource db {
 model Org {
   id        String   @id @default(cuid())
   name      String
-  events    Json
+  events    Event[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Event {
+  id        String   @id @default(cuid())
+  title     String   @db.VarChar(120)
+  date      String
+  notes     String?  @db.VarChar(800)
+  org       Org      @relation(fields: [orgId], references: [id])
+  orgId     String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }
