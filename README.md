@@ -97,7 +97,7 @@ Useful packages already installed: `@mantine/core`, `@mantine/form`, `@mantine/h
 
 ---
 
-## Suggested exercise brief for applicants
+## Exercise:
 
 Implement the full event lifecycle from the chart:
 
@@ -107,13 +107,3 @@ Implement the full event lifecycle from the chart:
 4. Write the React Query mutation hooks that call the backend endpoints
 5. Implement the backend `POST /api/events` and `PATCH /api/events/:eventId` endpoints
 6. Refresh chart/event data after a successful mutation
-7. Keep the UI clean and easy to use
-
-### Acceptance criteria
-
-- Event create flow is functional end-to-end (frontend form + mutation + backend endpoint)
-- Event edit flow is functional end-to-end (frontend form + mutation + backend endpoint)
-- Forms use proper validation (e.g. Zod + Mantine form)
-- Mutations invalidate/refresh chart data on success
-- Error states are handled and surfaced in the UI (notifications)
-- Code remains readable and maintainable
