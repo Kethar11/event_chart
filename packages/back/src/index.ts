@@ -9,7 +9,7 @@ import { chartPoints } from "./exercise/chartData"
 import { getOrgOrThrow, prisma } from "./exercise/orgEvents"
 
 const app = express()
-const port = Number(process.env.PORT ?? 8000)
+const port = Number(process.env.PORT ?? 3001)
 
 const createEventBodySchema = z.object({
   orgId: z.string().min(1),
@@ -74,10 +74,32 @@ app.post("/api/events", async (req, res) => {
     })
   }
 
-  return res.status(501).json({
-    message:
-      "TODO exercise: implement event creation using the Event model and return the created event.",
-  })
+  const body = parsedBody.data
+
+  try {
+    // Ensure org exists
+    const org = await getOrgOrThrow(body.orgId)
+
+    const createdEvent = await prisma.event.create({
+      data: {
+        orgId: org.id,
+        title: body.title,
+        date: body.date,
+        notes: body.notes ?? null,
+      },
+    })
+
+    return res.status(201).json({
+      id: createdEvent.id,
+      title: createdEvent.title,
+      date: createdEvent.date,
+      notes: createdEvent.notes ?? undefined,
+    })
+  } catch (error) {
+    return res.status(500).json({
+      message: error instanceof Error ? error.message : "Failed to create event",
+    })
+  }
 })
 
 app.patch("/api/events/:eventId", async (req, res) => {
@@ -94,10 +116,37 @@ app.patch("/api/events/:eventId", async (req, res) => {
     })
   }
 
-  return res.status(501).json({
-    message:
-      "TODO exercise: implement event update using the Event model and return the updated event.",
-  })
+  const body = parsedBody.data
+
+  try {
+    // Ensure org exists
+    const org = await getOrgOrThrow(body.orgId)
+
+    const updatedEvent = await prisma.event.update({
+      where: { id: eventId },
+      data: {
+        orgId: org.id,
+        title: body.title,
+        date: body.date,
+        notes: body.notes ?? null,
+      },
+    })
+
+    return res.status(200).json({
+      id: updatedEvent.id,
+      title: updatedEvent.title,
+      date: updatedEvent.date,
+      notes: updatedEvent.notes ?? undefined,
+    })
+  } catch (error) {
+    if (error instanceof Error && "code" in error && (error as { code: string }).code === "P2025") {
+      return res.status(404).json({ message: "Event not found" })
+    }
+
+    return res.status(500).json({
+      message: error instanceof Error ? error.message : "Failed to update event",
+    })
+  }
 })
 
 app.use(
@@ -110,6 +159,6 @@ app.use(
   },
 )
 
-app.listen(port, () => {
+app.listen(port, "0.0.0.0", () => {
   console.log(`Exercise API running on http://localhost:${port}`)
 })

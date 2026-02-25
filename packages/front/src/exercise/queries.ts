@@ -1,5 +1,11 @@
-import type { ChartApiResponse } from "@exercise/types"
-import { useQuery } from "@tanstack/react-query"
+import type {
+  ChartApiResponse,
+  CreateEventRequest,
+  UpdateEventRequest,
+  EventItem,
+} from "@exercise/types"
+import { showNotification } from "@mantine/notifications"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import { apiClient } from "./apiClient"
 
@@ -15,21 +21,81 @@ export const useChartQuery = (orgId: string) => {
   })
 }
 
-// ---------------------------------------------------------------------------
-// TODO: Implement useCreateEventMutation
-//
-// This hook should use useMutation from @tanstack/react-query to:
-//   1. POST to /api/events with a CreateEventRequest body (see @exercise/types)
-//   2. Invalidate the ["chart", orgId] query on success so the chart refreshes
-//   3. Show a success notification via showNotification (@mantine/notifications)
-//   4. Show an error notification on failure
-//
-// Useful packages already installed: axios, @tanstack/react-query,
-// @mantine/notifications. The apiClient (./apiClient) is pre-configured.
-// ---------------------------------------------------------------------------
+export const useCreateEventMutation = (orgId: string) => {
+  const queryClient = useQueryClient()
 
-// ---------------------------------------------------------------------------
-// TODO: Implement useUpdateEventMutation
-//
-// Same packages apply as above.
-// ---------------------------------------------------------------------------
+  return useMutation({
+    mutationFn: async (payload: Omit<CreateEventRequest, "orgId">) => {
+      const body: CreateEventRequest = {
+        orgId,
+        ...payload,
+      }
+
+      const response = await apiClient.post<EventItem>("/api/events", body)
+      return response.data
+    },
+    onSuccess: () => {
+      showNotification({
+        title: "Event created",
+        message: "The event was created successfully.",
+        color: "green",
+      })
+
+      queryClient.invalidateQueries({ queryKey: ["chart", orgId] })
+    },
+    onError: (error) => {
+      const message =
+        (error as { response?: { data?: { message?: string } } }).response?.data?.message ??
+        "Failed to create event."
+
+      showNotification({
+        title: "Could not create event",
+        message,
+        color: "red",
+      })
+    },
+  })
+}
+
+export const useUpdateEventMutation = (orgId: string) => {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationFn: async (
+      params: { eventId: string } & Omit<UpdateEventRequest, "orgId">,
+    ) => {
+      const { eventId, ...payload } = params
+
+      const body: UpdateEventRequest = {
+        orgId,
+        ...payload,
+      }
+
+      const response = await apiClient.patch<EventItem>(
+        `/api/events/${encodeURIComponent(eventId)}`,
+        body,
+      )
+      return response.data
+    },
+    onSuccess: () => {
+      showNotification({
+        title: "Event updated",
+        message: "The event was updated successfully.",
+        color: "green",
+      })
+
+      queryClient.invalidateQueries({ queryKey: ["chart", orgId] })
+    },
+    onError: (error) => {
+      const message =
+        (error as { response?: { data?: { message?: string } } }).response?.data?.message ??
+        "Failed to update event."
+
+      showNotification({
+        title: "Could not update event",
+        message,
+        color: "red",
+      })
+    },
+  })
+}

@@ -7,11 +7,16 @@ import {
   Card,
   Code,
   Group,
+  Modal,
   Stack,
   Table,
   Text,
+  Textarea,
+  TextInput,
   Title,
 } from "@mantine/core"
+import { useForm } from "@mantine/form"
+import { zodResolver } from "mantine-form-zod-resolver"
 import { useState } from "react"
 import {
   Bar,
@@ -23,11 +28,20 @@ import {
   XAxis,
   YAxis,
 } from "recharts"
+import { z } from "zod"
 
 import { QueryWrapper } from "./QueryWrapper"
-import { useChartQuery } from "./queries"
+import { useChartQuery, useCreateEventMutation, useUpdateEventMutation } from "./queries"
 
 const ORG_ID = "org_demo"
+
+const eventFormSchema = z.object({
+  title: z.string().min(1, "Title is required").max(120, "Title is too long"),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format"),
+  notes: z.string().max(800, "Notes are too long").optional(),
+})
 
 const getPointValueForDate = (points: ChartPoint[], date: string) => {
   const exactMatch = points.find((point) => point.date === date)
@@ -39,10 +53,49 @@ export const EventChartExercisePage = () => {
   const query = useChartQuery(ORG_ID)
 
   const [eventToEdit, setEventToEdit] = useState<EventItem | null>(null)
+  const [createModalDate, setCreateModalDate] = useState<string | null>(null)
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false)
+
+  const createEventMutation = useCreateEventMutation(ORG_ID)
+  const updateEventMutation = useUpdateEventMutation(ORG_ID)
+
+  const createForm = useForm({
+    initialValues: {
+      title: "",
+      date: "",
+      notes: "",
+    },
+    validate: zodResolver(eventFormSchema),
+  })
+
+  const editForm = useForm({
+    initialValues: {
+      title: "",
+      date: "",
+      notes: "",
+    },
+    validate: zodResolver(eventFormSchema),
+  })
+
+  const openCreateFlowForDate = (date: string) => {
+    setCreateModalDate(date)
+    createForm.setValues({
+      title: "",
+      date,
+      notes: "",
+    })
+    setIsCreateModalOpen(true)
+  }
 
   const openEditFlow = (event: EventItem) => {
     setEventToEdit(event)
-    // TODO: Open a modal / form pre-filled with this event's data.
+    editForm.setValues({
+      title: event.title,
+      date: event.date,
+      notes: event.notes ?? "",
+    })
+    setIsEditModalOpen(true)
   }
 
   return (
@@ -106,15 +159,19 @@ export const EventChartExercisePage = () => {
                 </Group>
               </Stack>
 
-              <Box w="100%" h={340}>
-                <ResponsiveContainer>
+              <Box w="100%" h={340} style={{ minHeight: 340, minWidth: 0 }}>
+                <ResponsiveContainer width="100%" height={340}>
                   <BarChart data={data.points}>
                     <CartesianGrid strokeDasharray="3 3" />
                     <XAxis dataKey="date" minTickGap={24} />
                     <YAxis />
                     <Tooltip />
                     <Bar
-                      onClick={(e) => console.log(e)}
+                      onClick={(entry) => {
+                        if (entry && "activeLabel" in entry && typeof entry.activeLabel === "string") {
+                          openCreateFlowForDate(entry.activeLabel)
+                        }
+                      }}
                       type="monotone"
                       dataKey="value"
                       strokeWidth={2}
@@ -125,7 +182,7 @@ export const EventChartExercisePage = () => {
                         x={event.date}
                         y={value}
                         r={6}
-                        onClick={() => console.log("coucou")}
+                        onClick={() => openEditFlow(event)}
                       />
                     ))}
                   </BarChart>
@@ -172,22 +229,137 @@ export const EventChartExercisePage = () => {
                 )}
               </Stack>
             </Card>
-
-            {/* ----------------------------------------------------------
-                TODO: Add create-event and edit-event modals here.
-
-                Suggested approach:
-                - Use Mantine <Modal> for dialogs
-                - Use @mantine/form with zod validation for the form
-                - Fields: title (string, required), date (YYYY-MM-DD), notes (optional)
-                - Wire forms to your mutation hooks from queries.ts
-                - Close the modal and refresh chart data on success
-                - Show error feedback on failure
-
-                Useful packages (already installed):
-                  @mantine/core, @mantine/form, @mantine/hooks,
-                  mantine-form-zod-resolver, zod
-                ---------------------------------------------------------- */}
+            <Modal
+              opened={isCreateModalOpen}
+              onClose={() => setIsCreateModalOpen(false)}
+              title="Create event"
+              centered
+            >
+              <form
+                onSubmit={createForm.onSubmit((values) => {
+                  createEventMutation.mutate(
+                    {
+                      title: values.title,
+                      date: values.date,
+                      notes: values.notes || undefined,
+                    },
+                    {
+                      onSuccess: () => {
+                        setIsCreateModalOpen(false)
+                        setCreateModalDate(null)
+                        createForm.reset()
+                      },
+                    },
+                  )
+                })}
+              >
+                <Stack gap="sm">
+                  <TextInput
+                    label="Title"
+                    placeholder="Short description"
+                    withAsterisk
+                    {...createForm.getInputProps("title")}
+                  />
+                  <TextInput
+                    label="Date"
+                    placeholder="YYYY-MM-DD"
+                    withAsterisk
+                    description={
+                      createModalDate ? `Selected from chart: ${createModalDate}` : undefined
+                    }
+                    {...createForm.getInputProps("date")}
+                  />
+                  <Textarea
+                    label="Notes"
+                    placeholder="Optional context"
+                    autosize
+                    minRows={2}
+                    {...createForm.getInputProps("notes")}
+                  />
+                  <Group justify="flex-end" mt="md">
+                    <Button
+                      variant="default"
+                      onClick={() => {
+                        setIsCreateModalOpen(false)
+                        setCreateModalDate(null)
+                        createForm.reset()
+                      }}
+                    >
+                      Cancel
+                    </Button>
+                    <Button type="submit" loading={createEventMutation.isLoading}>
+                      Create
+                    </Button>
+                  </Group>
+                </Stack>
+              </form>
+            </Modal>
+            <Modal
+              opened={isEditModalOpen && eventToEdit !== null}
+              onClose={() => {
+                setIsEditModalOpen(false)
+                setEventToEdit(null)
+              }}
+              title="Edit event"
+              centered
+            >
+              {eventToEdit && (
+                <form
+                  onSubmit={editForm.onSubmit((values) => {
+                    updateEventMutation.mutate(
+                      {
+                        eventId: eventToEdit.id,
+                        title: values.title,
+                        date: values.date,
+                        notes: values.notes || undefined,
+                      },
+                      {
+                        onSuccess: () => {
+                          setIsEditModalOpen(false)
+                          setEventToEdit(null)
+                        },
+                      },
+                    )
+                  })}
+                >
+                  <Stack gap="sm">
+                    <TextInput
+                      label="Title"
+                      placeholder="Short description"
+                      withAsterisk
+                      {...editForm.getInputProps("title")}
+                    />
+                    <TextInput
+                      label="Date"
+                      placeholder="YYYY-MM-DD"
+                      withAsterisk
+                      {...editForm.getInputProps("date")}
+                    />
+                    <Textarea
+                      label="Notes"
+                      placeholder="Optional context"
+                      autosize
+                      minRows={2}
+                      {...editForm.getInputProps("notes")}
+                    />
+                    <Group justify="flex-end" mt="md">
+                      <Button
+                        variant="default"
+                        onClick={() => {
+                          setIsEditModalOpen(false)
+                          setEventToEdit(null)
+                        }}
+                      >
+                        Cancel
+                      </Button>
+                      <Button type="submit" loading={updateEventMutation.isLoading}>
+                        Save changes
+                      </Button>
+                    </Group>
+                  </Stack>
+                </form>
+              )}
+            </Modal>
           </Stack>
         )
       }}
